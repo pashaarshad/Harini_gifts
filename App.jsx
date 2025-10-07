@@ -7,6 +7,7 @@ function App() {
     const [currentImageIndex, setCurrentImageIndex] = useState(0);
     const audioRef = useRef(null);
     const swiperRef = useRef(null);
+    const [isPlaying, setIsPlaying] = useState(false);
 
     // Images array (skipping 4.jpg as requested)
     const images = [
@@ -95,7 +96,7 @@ function App() {
     const handleStartClick = () => {
         // Play audio
         if (audioRef.current) {
-            audioRef.current.play().catch(err => console.log('Audio play failed:', err));
+            audioRef.current.play().then(() => setIsPlaying(true)).catch(err => console.log('Audio play failed:', err));
         }
         
         // Hide intro and show content with delay
@@ -113,32 +114,62 @@ function App() {
         setCurrentImageIndex((prev) => (prev - 1 + images.length) % images.length);
     };
 
-    if (showIntro) {
-        return (
-            <div className="intro-screen">
-                <audio ref={audioRef} src="happy.mp3" loop />
-                
-                {/* Lightning effects */}
-                <div className="lightning-container">
-                    <div className="lightning lightning-1"></div>
-                    <div className="lightning lightning-2"></div>
-                    <div className="lightning lightning-3"></div>
-                </div>
+    // Toggle audio play/pause and update state
+    const togglePlayPause = () => {
+        const audio = audioRef.current;
+        if (!audio) return;
+        if (audio.paused) {
+            audio.play().then(() => setIsPlaying(true)).catch(err => console.log('Play blocked:', err));
+        } else {
+            audio.pause();
+            setIsPlaying(false);
+        }
+    };
 
-                <div className="intro-content">
-                    <h1 className="intro-title">Something Special Awaits...</h1>
-                    <button className="start-button" onClick={handleStartClick}>
-                        <span className="button-text">Are you ready?</span>
-                        <span className="button-subtext">Let's bring the happiness!</span>
-                        <div className="button-lightning"></div>
-                    </button>
-                </div>
-            </div>
-        );
-    }
+    // Play audio on first user click anywhere and keep it playing (handles autoplay policy)
+    useEffect(() => {
+        const unlock = (e) => {
+            const audio = audioRef.current;
+            if (audio) {
+                audio.play().then(() => {
+                    // ensure it's looping
+                    audio.loop = true;
+                    setIsPlaying(true);
+                }).catch(() => {
+                    // play may be blocked until a direct gesture; clicking is a gesture so this should succeed
+                });
+            }
+            document.removeEventListener('click', unlock);
+        };
+        document.addEventListener('click', unlock, { once: true });
+        return () => document.removeEventListener('click', unlock);
+    }, []);
 
     return (
         <div className="container">
+            {/* Persistent audio element (always present so playback continues) */}
+            <audio ref={audioRef} src="happy.mp3" loop />
+
+            {/* Intro overlay (shows on top while showIntro === true) */}
+            {showIntro && (
+                <div className="intro-screen">
+                    {/* Lightning effects */}
+                    <div className="lightning-container">
+                        <div className="lightning lightning-1"></div>
+                        <div className="lightning lightning-2"></div>
+                        <div className="lightning lightning-3"></div>
+                    </div>
+
+                    <div className="intro-content">
+                        <h1 className="intro-title">Something Special Awaits...</h1>
+                        <button className="start-button" onClick={handleStartClick}>
+                            <span className="button-text">Are you ready?</span>
+                            <span className="button-subtext">Let's bring the happiness!</span>
+                            <div className="button-lightning"></div>
+                        </button>
+                    </div>
+                </div>
+            )}
             {/* Confetti Animation */}
             <div className="confetti-container">
                 {confetti.map((item) => (
@@ -186,7 +217,7 @@ function App() {
                         <span className="letter">!</span>
                     </h1>
                     <h2 className="birthday-name">Harini D</h2>
-                    <div className="birthday-date">🎉 October 8, 2005 🎉</div>
+                    <div className="birthday-date">🎉 October 8, 2025 🎉</div>
                     <div className="cake-emoji">🎂</div>
                 </div>
 
@@ -196,6 +227,14 @@ function App() {
                         <div className="about-left">
                             <h2 className="section-title">About This Amazing Friend 💖</h2>
                             <div className="about-content">
+                                <div className="about-item slide-in-left">
+                                    <div className="icon">🎨</div>
+                                    <div className="about-text">
+                                        <h3>Creative Collaborator</h3>
+                                        <p>Thank you for contributing to our project — helping design logos, visuals, and colorful assets for the library management system made this special. Wishing you a beautiful birthday filled with laughter and unforgettable memories. Here's to many more creative moments together!</p>
+                                    </div>
+                                </div>
+
                                 <div className="about-item slide-in-left">
                                     <div className="icon">👥</div>
                                     <div className="about-text">
@@ -207,7 +246,7 @@ function App() {
                                 <div className="about-item slide-in-left delay-1">
                                     <div className="icon">🚀</div>
                                     <div className="about-text">
-                                        <h3>Hackathon Champion</h3>
+                                        <h3>Hackathon</h3>
                                         <p>We've conquered hackathons together, turning ideas into reality with amazing teamwork and dedication!</p>
                                     </div>
                                 </div>
@@ -236,7 +275,11 @@ function App() {
                                 <div className="swiper-wrapper">
                                     {images.map((img, index) => (
                                         <div className="swiper-slide" key={index}>
-                                            <img src={img} alt={`Memory ${index + 1}`} />
+                                            <img
+                                                src={img}
+                                                alt={`Memory ${index + 1}`}
+                                                onClick={() => togglePlayPause()}
+                                            />
                                         </div>
                                     ))}
                                 </div>
@@ -252,6 +295,9 @@ function App() {
                 <div className="gallery-section scroll-animate">
                     <h2 className="gallery-title">✨ More Amazing Moments ✨</h2>
                     <div className="gallery-container">
+                        <div className="audio-status" style={{position:'absolute', top:12, left:12, background:'rgba(0,0,0,0.6)', color:'#fff', padding:'6px 10px', borderRadius:8}}>
+                            {isPlaying ? 'Playing 🎵' : 'Paused ⏸️'}
+                        </div>
                         <button className="nav-btn prev-btn" onClick={prevImage}>
                             ❮
                         </button>
@@ -292,17 +338,13 @@ function App() {
                         <div className="stars">⭐ ✨ 🌟 ⭐ ✨</div>
                         <h3 className="wish-heading">Happy 20th Birthday, Harini! 💖</h3>
                         <p className="wish-text">
-                            What an incredible journey we've had together! From hackathons to endless laughter, 
-                            every moment with you has been absolutely amazing. You're not just a good friend – 
-                            you're a wonderful person who brings so much joy and fun into everything we do.
+                            Bright as a friend, you've lit up so many days with laughter and creativity. From hackathons to simple hangouts, every moment with you feels joyful and full of warmth.
                             <br/><br/>
-                            🚀 Remember all those hackathons we conquered together? <br/>
-                            😂 The jokes, the laughter, the unforgettable memories? <br/>
-                            🌟 You make every day brighter with your friendly and amazing personality!
+                            🚀 The teamwork — unforgettable. <br/>
+                            😂 The jokes and silly moments — priceless. <br/>
+                            🌟 Your energy makes everything better.
                             <br/><br/>
-                            Here's to celebrating YOU today – an incredible friend who makes life so much more fun! 
-                            May this special day bring you all the happiness you deserve, and may we continue to create 
-                            wonderful memories together for years to come! 🎊
+                            Today is all about celebrating the wonderful person you are. Wishing you a day packed with smiles, love, and everything that makes you happiest! 🎊
                             <br/><br/>
                             <strong>Cheers to another amazing year, Harini! 🥳</strong>
                         </p>
